@@ -7,22 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0E85BDE6756C9C7A3172FDCC /* PhotoLibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FF25E74484343398A1848BF /* PhotoLibraryScanner.swift */; };
 		78DFD799D65F9DB4303FA5DA /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB67AEA02742B6FAFB12FC15 /* CalendarService.swift */; };
-		10FCCAED47886C709B110279 /* ScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 398292841B21A7E450823161 /* ScanView.swift */; };
 		1C920D6828E3CE822BE07880 /* HearthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F790BEA270F587C89358F198 /* HearthApp.swift */; };
 		574AFCD73A49163F851B0A66 /* PersonDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD3684EDFCA60303929E97E6 /* PersonDetailView.swift */; };
-		676ECF8010DB051D34EC3258 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF758169DBB79B4AA98A5497 /* DiagnosticsView.swift */; };
 		6C63413074D253593388B31B /* AddPersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48E86DBCD2B5CC24FEB94427 /* AddPersonView.swift */; };
 		7559F265555F5AA6B396F6E5 /* LaunchpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 837538B631E5EAF44492575A /* LaunchpadView.swift */; };
 		A7BB9D6C8A0F2947D3D4FF64 /* HearthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 029E91ABB30A602E39CC224F /* HearthModel.swift */; };
-		B6AB250BE45FDB59F09F387E /* VisionFaceExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7F8CB4A7A09522AFD97E4C /* VisionFaceExtractor.swift */; };
-		B729F083DBC7FB9BFD71DA35 /* FaceClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DAFA5C1E0497203C374638 /* FaceClusterer.swift */; };
 		C35179E018B380438FF90C86 /* PersonStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7138214CC13D188052B81AFF /* PersonStore.swift */; };
-		C4D128CC5443CEB6F12670B3 /* FaceDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DF157E1B4247CF1333AC2C5 /* FaceDescriptor.swift */; };
-		CEA638680F24F5D30DC3B8E3 /* ResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C453029BC64B96B990BF47CB /* ResultsView.swift */; };
 		E29E267DD57E5D30C96451AB /* PeopleListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE26B92B1E800F9A47F22821 /* PeopleListView.swift */; };
-		EDE0E545907C7B5D48421E0F /* ClusteringEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4174C8E377D35B641B3ACE7A /* ClusteringEvaluator.swift */; };
 		EED10153EC185F6BEECCADB5 /* RelationshipScoring.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FCCADCACBEC8F8AFE2CAF8 /* RelationshipScoring.swift */; };
 		A1C0FFEE00000000000000A1 /* LinkedInConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B1 /* LinkedInConnections.swift */; };
 		A1C0FFEE00000000000000A2 /* LinkedInImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B2 /* LinkedInImportView.swift */; };
@@ -31,25 +23,21 @@
 		A1C0FFEE00000000000000A5 /* Handles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B5 /* Handles.swift */; };
 		A1C0FFEE00000000000000A6 /* SparkImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B6 /* SparkImport.swift */; };
 		A1C0FFEE00000000000000A7 /* SparkImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B7 /* SparkImportView.swift */; };
+		A1C0FFEE00000000000000A8 /* Family.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B8 /* Family.swift */; };
+		A1C0FFEE00000000000000A9 /* FamilyContacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B9 /* FamilyContacts.swift */; };
+		A1C0FFEE00000000000000AA /* FamilyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000BA /* FamilyViews.swift */; };
+		A1C0FFEE00000000000000AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000BB /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		029E91ABB30A602E39CC224F /* HearthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HearthModel.swift; path = Hearth/Models/HearthModel.swift; sourceTree = "<group>"; };
 		38A007151ABE87CC01A5B6E9 /* Hearth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hearth.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		398292841B21A7E450823161 /* ScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScanView.swift; path = Hearth/Views/ScanView.swift; sourceTree = "<group>"; };
-		4174C8E377D35B641B3ACE7A /* ClusteringEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClusteringEvaluator.swift; path = prototypes/FaceClustering/Sources/FaceClustering/ClusteringEvaluator.swift; sourceTree = "<group>"; };
 		48E86DBCD2B5CC24FEB94427 /* AddPersonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AddPersonView.swift; path = Hearth/Views/AddPersonView.swift; sourceTree = "<group>"; };
-		5C7F8CB4A7A09522AFD97E4C /* VisionFaceExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VisionFaceExtractor.swift; path = prototypes/FaceClustering/Sources/FaceClustering/VisionFaceExtractor.swift; sourceTree = "<group>"; };
-		6FF25E74484343398A1848BF /* PhotoLibraryScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhotoLibraryScanner.swift; path = Hearth/Vision/PhotoLibraryScanner.swift; sourceTree = "<group>"; };
 		FB67AEA02742B6FAFB12FC15 /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CalendarService.swift"; path = "Hearth/Vision/CalendarService.swift"; sourceTree = "<group>"; };
 		7138214CC13D188052B81AFF /* PersonStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonStore.swift; path = Hearth/Models/PersonStore.swift; sourceTree = "<group>"; };
 		837538B631E5EAF44492575A /* LaunchpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LaunchpadView.swift; path = Hearth/Views/LaunchpadView.swift; sourceTree = "<group>"; };
 		83FCCADCACBEC8F8AFE2CAF8 /* RelationshipScoring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RelationshipScoring.swift; path = Hearth/Scoring/RelationshipScoring.swift; sourceTree = "<group>"; };
-		9DF157E1B4247CF1333AC2C5 /* FaceDescriptor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FaceDescriptor.swift; path = prototypes/FaceClustering/Sources/FaceClustering/FaceDescriptor.swift; sourceTree = "<group>"; };
-		B5DAFA5C1E0497203C374638 /* FaceClusterer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FaceClusterer.swift; path = prototypes/FaceClustering/Sources/FaceClustering/FaceClusterer.swift; sourceTree = "<group>"; };
 		B714AE17F5D767B2D922EC4C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Hearth/Resources/Info.plist; sourceTree = "<group>"; };
-		BF758169DBB79B4AA98A5497 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiagnosticsView.swift; path = Hearth/Views/DiagnosticsView.swift; sourceTree = "<group>"; };
-		C453029BC64B96B990BF47CB /* ResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ResultsView.swift; path = Hearth/Views/ResultsView.swift; sourceTree = "<group>"; };
 		CD3684EDFCA60303929E97E6 /* PersonDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonDetailView.swift; path = Hearth/Views/PersonDetailView.swift; sourceTree = "<group>"; };
 		EE26B92B1E800F9A47F22821 /* PeopleListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PeopleListView.swift; path = Hearth/Views/PeopleListView.swift; sourceTree = "<group>"; };
 		F790BEA270F587C89358F198 /* HearthApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HearthApp.swift; path = Hearth/HearthApp.swift; sourceTree = "<group>"; };
@@ -60,6 +48,10 @@
 		A1C0FFEE00000000000000B5 /* Handles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Handles.swift; path = mac/HearthSpark/Sources/HearthSparkCore/Handles.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000000B6 /* SparkImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SparkImport.swift; path = Hearth/Import/SparkImport.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000000B7 /* SparkImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SparkImportView.swift; path = Hearth/Views/SparkImportView.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000B8 /* Family.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Family.swift; path = Hearth/Family/Family.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000B9 /* FamilyContacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FamilyContacts.swift; path = Hearth/Family/FamilyContacts.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000BA /* FamilyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FamilyViews.swift; path = Hearth/Views/FamilyViews.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000BB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Hearth/Resources/Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,7 +69,6 @@
 			isa = PBXGroup;
 			children = (
 				3A2A88DEEFF3D1D23E496597 /* Hearth */,
-				E309B9949AC26E0E0960539A /* FaceClustering */,
 				BFE00B156DCFC34C4751A6E5 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,15 +79,14 @@
 				F790BEA270F587C89358F198 /* HearthApp.swift */,
 				029E91ABB30A602E39CC224F /* HearthModel.swift */,
 				7138214CC13D188052B81AFF /* PersonStore.swift */,
-				6FF25E74484343398A1848BF /* PhotoLibraryScanner.swift */,
 				FB67AEA02742B6FAFB12FC15 /* CalendarService.swift */,
-				398292841B21A7E450823161 /* ScanView.swift */,
-				C453029BC64B96B990BF47CB /* ResultsView.swift */,
-				BF758169DBB79B4AA98A5497 /* DiagnosticsView.swift */,
 				837538B631E5EAF44492575A /* LaunchpadView.swift */,
 				48E86DBCD2B5CC24FEB94427 /* AddPersonView.swift */,
 				EE26B92B1E800F9A47F22821 /* PeopleListView.swift */,
 				CD3684EDFCA60303929E97E6 /* PersonDetailView.swift */,
+				A1C0FFEE00000000000000BA /* FamilyViews.swift */,
+				A1C0FFEE00000000000000B9 /* FamilyContacts.swift */,
+				A1C0FFEE00000000000000B8 /* Family.swift */,
 				A1C0FFEE00000000000000B2 /* LinkedInImportView.swift */,
 				A1C0FFEE00000000000000B1 /* LinkedInConnections.swift */,
 				A1C0FFEE00000000000000B3 /* LinkedInSignals.swift */,
@@ -106,6 +96,7 @@
 				A1C0FFEE00000000000000B4 /* SparkFile.swift */,
 				83FCCADCACBEC8F8AFE2CAF8 /* RelationshipScoring.swift */,
 				B714AE17F5D767B2D922EC4C /* Info.plist */,
+				A1C0FFEE00000000000000BB /* Assets.xcassets */,
 			);
 			name = Hearth;
 			sourceTree = "<group>";
@@ -116,17 +107,6 @@
 				38A007151ABE87CC01A5B6E9 /* Hearth.app */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		E309B9949AC26E0E0960539A /* FaceClustering */ = {
-			isa = PBXGroup;
-			children = (
-				9DF157E1B4247CF1333AC2C5 /* FaceDescriptor.swift */,
-				B5DAFA5C1E0497203C374638 /* FaceClusterer.swift */,
-				5C7F8CB4A7A09522AFD97E4C /* VisionFaceExtractor.swift */,
-				4174C8E377D35B641B3ACE7A /* ClusteringEvaluator.swift */,
-			);
-			name = FaceClustering;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -187,6 +167,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0FFEE00000000000000AB /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,15 +181,14 @@
 				1C920D6828E3CE822BE07880 /* HearthApp.swift in Sources */,
 				A7BB9D6C8A0F2947D3D4FF64 /* HearthModel.swift in Sources */,
 				C35179E018B380438FF90C86 /* PersonStore.swift in Sources */,
-				0E85BDE6756C9C7A3172FDCC /* PhotoLibraryScanner.swift in Sources */,
 				78DFD799D65F9DB4303FA5DA /* CalendarService.swift in Sources */,
-				10FCCAED47886C709B110279 /* ScanView.swift in Sources */,
-				CEA638680F24F5D30DC3B8E3 /* ResultsView.swift in Sources */,
-				676ECF8010DB051D34EC3258 /* DiagnosticsView.swift in Sources */,
 				7559F265555F5AA6B396F6E5 /* LaunchpadView.swift in Sources */,
 				6C63413074D253593388B31B /* AddPersonView.swift in Sources */,
 				E29E267DD57E5D30C96451AB /* PeopleListView.swift in Sources */,
 				574AFCD73A49163F851B0A66 /* PersonDetailView.swift in Sources */,
+				A1C0FFEE00000000000000AA /* FamilyViews.swift in Sources */,
+				A1C0FFEE00000000000000A9 /* FamilyContacts.swift in Sources */,
+				A1C0FFEE00000000000000A8 /* Family.swift in Sources */,
 				A1C0FFEE00000000000000A2 /* LinkedInImportView.swift in Sources */,
 				A1C0FFEE00000000000000A1 /* LinkedInConnections.swift in Sources */,
 				A1C0FFEE00000000000000A3 /* LinkedInSignals.swift in Sources */,
@@ -217,10 +197,6 @@
 				A1C0FFEE00000000000000A5 /* Handles.swift in Sources */,
 				A1C0FFEE00000000000000A4 /* SparkFile.swift in Sources */,
 				EED10153EC185F6BEECCADB5 /* RelationshipScoring.swift in Sources */,
-				C4D128CC5443CEB6F12670B3 /* FaceDescriptor.swift in Sources */,
-				B729F083DBC7FB9BFD71DA35 /* FaceClusterer.swift in Sources */,
-				B6AB250BE45FDB59F09F387E /* VisionFaceExtractor.swift in Sources */,
-				EDE0E545907C7B5D48421E0F /* ClusteringEvaluator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,9 +206,10 @@
 		18DCB30A68F4AFA5DA444758 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = EB25CFP6UQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -255,9 +232,10 @@
 		4E31F9F05639A422599E8F78 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = EB25CFP6UQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;

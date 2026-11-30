@@ -5,6 +5,18 @@ could come from, and what to watch out for.
 
 ## Family dates: partner and children's birthdays, baby due dates
 
+**Status (Nov 2026): built, except due dates.** Family lives on each person's Apple
+Contacts card, not in Hearth's database: related names ("daughter: Ava") and labeled
+dates (the anniversary, and "Ava's birthday" when Ava has no card of her own; when she
+does, her birthday is read from and written to her card). Hearth reads the card fresh
+each time, so edits sync through iCloud and show in the Contacts app. Code:
+`Hearth/Family/`, `Hearth/Views/FamilyViews.swift`; reminders in `RelationshipScoring`
+(`familyDate`), for Inner circle and Close, with Kept warm optional. Due dates are not
+built: writing them to Contacts would sync a pregnancy through iCloud, which needs its
+own decision (see "Watch out for" below).
+
+The original notes follow.
+
 **Why:** The moments people most regret missing are often not the friend's own birthday
 but their child's first birthday, their partner's birthday, or the week the baby is
 due. "Sam's daughter turns 5 on Saturday" is a warmer reason to reach out than "you

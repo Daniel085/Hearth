@@ -1,5 +1,9 @@
 # Can Hearth use the Photos "People & Pets" album?
 
+> **Archived (Nov 2026).** Hearth's photo-scanning feature was removed; the app no
+> longer reads the photo library or stores face data. This research is kept for
+> reference, for example if Hearth Spark ever reads Photos' own People data on the Mac.
+
 **Date:** 2026-07-21
 **Question:** Photos already identifies people (and pets). Can a third-party app read that
 instead of rebuilding face clustering from scratch?

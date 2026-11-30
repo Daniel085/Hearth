@@ -42,7 +42,7 @@ final class PersonStore: ObservableObject {
     /// Finds an existing person by name, or creates one.
     ///
     /// Matching is case-insensitive so "mum" and "Mum" don't become two people — a real
-    /// hazard when the same person is added once from a face group and once from
+    /// hazard when the same person is added once by name and once from
     /// Contacts.
     @discardableResult
     func findOrCreatePerson(
@@ -82,8 +82,8 @@ final class PersonStore: ObservableObject {
 
     /// Adds the chosen LinkedIn connections, returning how many were new to Hearth.
     ///
-    /// Goes through `findOrCreatePerson`, so someone already added from Contacts or a
-    /// face group is enriched rather than duplicated — and keeps the tier the user gave
+    /// Goes through `findOrCreatePerson`, so someone already added from Contacts or by
+    /// name is enriched rather than duplicated — and keeps the tier the user gave
     /// them. Work details only fill gaps: a job title typed in Hearth beats a stale one
     /// from LinkedIn.
     @discardableResult
@@ -118,7 +118,8 @@ final class PersonStore: ObservableObject {
     @discardableResult
     func importSpark(
         _ people: [(person: SparkPerson, contactIdentifier: String?)],
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        now: Date = Date()
     ) -> Int {
         var added = 0
         for (sparkPerson, contactIdentifier) in people {
@@ -132,8 +133,11 @@ final class PersonStore: ObservableObject {
             ) else { continue }
             if isNew { added += 1 }
 
+            // The file says only which month. Mid-month stands in for it, but never
+            // later than today: "this month" imported on the 5th must not land on the 15th.
             if let month = sparkPerson.lastContactMonth,
-               let date = Self.middle(ofMonth: month, calendar: calendar),
+               let middle = Self.middle(ofMonth: month, calendar: calendar),
+               case let date = min(middle, now),
                (lastInteraction(for: person) ?? .distantPast) < date {
                 recordInteraction(with: person, kind: .summary, source: .sparkImport, date: date)
             }
@@ -152,51 +156,6 @@ final class PersonStore: ObservableObject {
     /// Lowercased names of everyone already in Hearth, for marking duplicates in pickers.
     func existingNames() -> Set<String> {
         Set(allPeople().compactMap { $0.displayName?.lowercased() })
-    }
-
-    /// Attaches face groups to a person, one `CDFaceGroup` per cluster.
-    ///
-    /// Several groups per person is the expected case, not a conflict — a face that
-    /// changes over time cannot be gathered into one cluster at a safe threshold.
-    /// See `docs/vision-findings.md` §4e.
-    func attachFaceGroups(_ groups: [FaceGroupSnapshot], to person: CDPerson) {
-        let existing = faceGroups(for: person)
-        let existingClusterIDs = Set(existing.map(\.clusterID))
-
-        for snapshot in groups where !existingClusterIDs.contains(snapshot.clusterID) {
-            let group = CDFaceGroup(context: context)
-            group.id = UUID()
-            group.clusterID = snapshot.clusterID
-            group.createdAt = Date()
-            group.earliestCapture = snapshot.earliestCapture
-            group.latestCapture = snapshot.latestCapture
-            group.person = person
-
-            for appearance in snapshot.appearances {
-                let record = CDPhotoAppearance(context: context)
-                record.id = UUID()
-                record.localIdentifier = appearance.assetIdentifier
-                record.captureDate = appearance.captureDate
-                record.clusterID = snapshot.clusterID
-                record.detectionConfidence = appearance.detectionConfidence
-                record.captureQuality = appearance.captureQuality.map(NSNumber.init)
-                record.relativeSize = appearance.relativeSize
-                record.yawDegrees = appearance.yawDegrees
-                record.rollDegrees = appearance.rollDegrees
-                record.person = person
-                record.faceGroup = group
-            }
-        }
-
-        person.updatedAt = Date()
-        save()
-    }
-
-    func faceGroups(for person: CDPerson) -> [CDFaceGroup] {
-        let set = person.faceGroups as? Set<CDFaceGroup> ?? []
-        return set.sorted {
-            ($0.earliestCapture ?? .distantPast) < ($1.earliestCapture ?? .distantPast)
-        }
     }
 
     /// Records an observed or user-initiated contact.
@@ -255,6 +214,13 @@ final class PersonStore: ObservableObject {
         save()
     }
 
+    /// Links a person to their card in Contacts, where family details are kept.
+    func setContactIdentifier(_ identifier: String, for person: CDPerson) {
+        person.contactIdentifier = identifier
+        person.updatedAt = Date()
+        save()
+    }
+
     func setBirthday(_ date: Date?, for person: CDPerson) {
         person.birthday = date
         person.updatedAt = Date()
@@ -267,49 +233,9 @@ final class PersonStore: ObservableObject {
         return set.sorted { $0.date > $1.date }
     }
 
-    /// Distinct photos this person appears in, across all their face groups.
-    ///
-    /// Counts distinct assets rather than faces: twelve faces from one burst is one
-    /// photo of evidence, not twelve.
-    func photoCount(for person: CDPerson) -> Int {
-        let appearances = person.appearances as? Set<CDPhotoAppearance> ?? []
-        return Set(appearances.map(\.localIdentifier)).count
-    }
-
-    /// Span of photos containing this person, for "known since" context.
-    func photoDateRange(for person: CDPerson) -> ClosedRange<Date>? {
-        let appearances = person.appearances as? Set<CDPhotoAppearance> ?? []
-        let dates = appearances.compactMap(\.captureDate).sorted()
-        guard let first = dates.first, let last = dates.last else { return nil }
-        return first...last
-    }
-
-    /// Photo identifiers for a face group, oldest first, for the thumbnail strip.
-    func appearances(in group: CDFaceGroup) -> [CDPhotoAppearance] {
-        let set = group.appearances as? Set<CDPhotoAppearance> ?? []
-        return set.sorted { ($0.captureDate ?? .distantPast) < ($1.captureDate ?? .distantPast) }
-    }
-
-    /// Detaches a face group from its person, without deleting the photo records.
-    ///
-    /// The correction for a group assigned to the wrong person. It becomes unassigned
-    /// rather than destroyed, so the underlying scan data survives.
-    func detach(_ group: CDFaceGroup) {
-        group.person = nil
-        let appearances = group.appearances as? Set<CDPhotoAppearance> ?? []
-        for appearance in appearances {
-            appearance.person = nil
-            appearance.faceGroup = nil
-        }
-        context.delete(group)
-        save()
-    }
-
     /// Deletes a person and everything derived from them.
     ///
-    /// Face groups and interactions cascade. This has to be a real delete, not a hidden
-    /// flag: faceprint data carries retention obligations, and "delete" must mean it.
-    /// See `docs/core-ml-comparison.md` §3.
+    /// Interactions and signals cascade. A real delete, not a hidden flag.
     func delete(_ person: CDPerson) {
         context.delete(person)
         save()
@@ -324,7 +250,8 @@ final class PersonStore: ObservableObject {
     /// means it stays testable with plain values.
     func scoringInputs(
         now: Date = Date(),
-        upcomingEvents: [UUID: UpcomingEvent] = [:]
+        upcomingEvents: [UUID: UpcomingEvent] = [:],
+        familyDates: [UUID: [FamilyDate]] = [:]
     ) -> [ScoringInput] {
         allPeople().map { person in
             let event = upcomingEvents[person.id]
@@ -335,6 +262,7 @@ final class PersonStore: ObservableObject {
                 cadenceTargetDays: person.cadenceTargetDays?.intValue,
                 lastInteraction: lastInteraction(for: person),
                 birthday: person.birthday,
+                familyDates: familyDates[person.id] ?? [],
                 upcomingEventDate: event?.date,
                 upcomingEventTitle: event?.title,
                 isNearAssociatedPlace: false, // Core Location not wired yet
@@ -400,20 +328,6 @@ final class PersonStore: ObservableObject {
 
 // MARK: - Supporting types
 
-/// A cluster ready to be persisted, free of Vision and PhotoKit types.
-struct FaceGroupSnapshot: Sendable {
-    let clusterID: UUID
-    let appearances: [FaceDescriptor]
-
-    var earliestCapture: Date? { appearances.compactMap(\.captureDate).min() }
-    var latestCapture: Date? { appearances.compactMap(\.captureDate).max() }
-
-    init(cluster: FaceCluster) {
-        self.clusterID = cluster.id
-        self.appearances = cluster.faces
-    }
-}
-
 enum InteractionKind: Int16, Sendable {
     case call = 0
     case message = 1
@@ -423,11 +337,14 @@ enum InteractionKind: Int16, Sendable {
     case manual = 5
     /// "In touch around this month", from a Hearth Spark summary. Kind unknown.
     case summary = 6
+    /// Opened their LinkedIn profile to message them there.
+    case linkedIn = 7
 }
 
 enum InteractionSource: Int16, Sendable {
     case userLogged = 0
     case calendar = 1
+    /// From the removed Photos feature. Kept so stored values still decode.
     case photoInference = 2
     case launchpadAction = 3
     /// The month of last contact from Hearth Spark on the user's Mac. A month, not a

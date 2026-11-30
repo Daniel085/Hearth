@@ -16,7 +16,7 @@ enum HearthModel {
 
     /// Bump when the schema changes, and gate the new properties on the version in
     /// `make(version:)` so every earlier schema can still be rebuilt for migration.
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     /// Every schema this app has shipped, oldest first.
     ///
@@ -31,6 +31,8 @@ enum HearthModel {
     /// Version history:
     /// 1. Initial schema.
     /// 2. Person gains work details and LinkedIn link, from the Connections import.
+    /// 3. Photos removed: face groups and photo appearances are dropped. Upgrading
+    ///    deletes any faceprint data an earlier version stored.
     static func make(version: Int) -> NSManagedObjectModel {
         let model = NSManagedObjectModel()
         model.versionIdentifiers = ["\(version)"]
@@ -48,33 +50,24 @@ enum HearthModel {
         interaction.name = "CDInteraction"
         if isCurrent { interaction.managedObjectClassName = "CDInteraction" }
 
+        // Versions 1–2 only: photo appearances and face groups, from the removed Photos
+        // feature. Still described so older stores can be migrated (and their face
+        // data dropped); never mapped to classes, since only the current model is.
         let appearance = NSEntityDescription()
         appearance.name = "CDPhotoAppearance"
-        if isCurrent { appearance.managedObjectClassName = "CDPhotoAppearance" }
 
         let signal = NSEntityDescription()
         signal.name = "CDSignal"
         if isCurrent { signal.managedObjectClassName = "CDSignal" }
 
-        // A face cluster, owned by a Person. One Person may own many.
-        //
-        // Modelled as an entity rather than a `faceClusterID` field on Person because a
-        // single person legitimately produces several clusters: a face that changes a
-        // lot over time (a baby over months, a beard grown and shaved) will not group
-        // into one at any threshold that keeps distinct people apart. Rather than force
-        // one cluster per person and treat the rest as an error the user must merge
-        // away, a Person simply accumulates clusters. Each remains internally clean.
-        //
-        // See docs/vision-findings.md §4e.
         let faceGroup = NSEntityDescription()
         faceGroup.name = "CDFaceGroup"
-        if isCurrent { faceGroup.managedObjectClassName = "CDFaceGroup" }
+        let hasPhotos = version <= 2
 
         person.properties = [
             attr("id", .UUIDAttributeType),
             attr("displayName", .stringAttributeType, optional: true),
             attr("contactIdentifier", .stringAttributeType, optional: true),
-            // No faceClusterID here — a Person owns many face groups via `faceGroups`.
             attr("birthday", .dateAttributeType, optional: true),
             attr("tier", .integer16AttributeType, default: 1),
             attr("cadenceTargetDays", .integer32AttributeType, optional: true),
@@ -145,26 +138,28 @@ enum HearthModel {
             from: person, name: "interactions", to: interaction, toMany: true,
             inverseName: "person", deleteRule: .cascadeDeleteRule
         )
-        link(
-            from: person, name: "appearances", to: appearance, toMany: true,
-            inverseName: "person", deleteRule: .nullifyDeleteRule
-        )
-        // A person owns many face groups. Deleting the person deletes the groups, but
-        // nullify on the appearances below means the underlying photo records survive.
-        link(
-            from: person, name: "faceGroups", to: faceGroup, toMany: true,
-            inverseName: "person", deleteRule: .cascadeDeleteRule
-        )
-        link(
-            from: faceGroup, name: "appearances", to: appearance, toMany: true,
-            inverseName: "faceGroup", deleteRule: .nullifyDeleteRule
-        )
+        if hasPhotos {
+            link(
+                from: person, name: "appearances", to: appearance, toMany: true,
+                inverseName: "person", deleteRule: .nullifyDeleteRule
+            )
+            link(
+                from: person, name: "faceGroups", to: faceGroup, toMany: true,
+                inverseName: "person", deleteRule: .cascadeDeleteRule
+            )
+            link(
+                from: faceGroup, name: "appearances", to: appearance, toMany: true,
+                inverseName: "faceGroup", deleteRule: .nullifyDeleteRule
+            )
+        }
         link(
             from: person, name: "signals", to: signal, toMany: true,
             inverseName: "person", deleteRule: .cascadeDeleteRule
         )
 
-        model.entities = [person, interaction, appearance, signal, faceGroup]
+        model.entities = hasPhotos
+            ? [person, interaction, appearance, signal, faceGroup]
+            : [person, interaction, signal]
         return model
     }
 
@@ -221,7 +216,6 @@ final class CDPerson: NSManagedObject {
     @NSManaged var id: UUID
     @NSManaged var displayName: String?
     @NSManaged var contactIdentifier: String?
-    // No single faceClusterID — see `faceGroups`.
     @NSManaged var birthday: Date?
     @NSManaged var tier: Int16
     @NSManaged var cadenceTargetDays: NSNumber?
@@ -233,26 +227,7 @@ final class CDPerson: NSManagedObject {
     @NSManaged var linkedInURL: String?
     @NSManaged var connectedOn: Date?
     @NSManaged var interactions: NSSet?
-    @NSManaged var appearances: NSSet?
     @NSManaged var signals: NSSet?
-    @NSManaged var faceGroups: NSSet?
-}
-
-/// One face cluster belonging to a person. A person may own several.
-///
-/// Multiple groups per person is the normal case, not an error state: a face that
-/// changes substantially over time cannot be gathered into a single cluster at any
-/// threshold that also keeps different people apart.
-@objc(CDFaceGroup)
-final class CDFaceGroup: NSManagedObject {
-    @NSManaged var id: UUID
-    @NSManaged var clusterID: UUID
-    @NSManaged var createdAt: Date
-    @NSManaged var label: String?
-    @NSManaged var earliestCapture: Date?
-    @NSManaged var latestCapture: Date?
-    @NSManaged var person: CDPerson?
-    @NSManaged var appearances: NSSet?
 }
 
 @objc(CDInteraction)
@@ -264,24 +239,6 @@ final class CDInteraction: NSManagedObject {
     @NSManaged var source: Int16
     @NSManaged var confidence: Double
     @NSManaged var person: CDPerson?
-}
-
-@objc(CDPhotoAppearance)
-final class CDPhotoAppearance: NSManagedObject {
-    @NSManaged var id: UUID
-    @NSManaged var localIdentifier: String
-    @NSManaged var captureDate: Date?
-    @NSManaged var clusterID: UUID?
-    @NSManaged var detectionConfidence: Float
-    @NSManaged var captureQuality: NSNumber?
-    @NSManaged var relativeSize: Double
-    @NSManaged var yawDegrees: Double
-    @NSManaged var rollDegrees: Double
-    @NSManaged var embedding: Data?
-    @NSManaged var latitude: NSNumber?
-    @NSManaged var longitude: NSNumber?
-    @NSManaged var person: CDPerson?
-    @NSManaged var faceGroup: CDFaceGroup?
 }
 
 @objc(CDSignal)

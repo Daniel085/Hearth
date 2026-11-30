@@ -3,6 +3,10 @@
 **Status:** Design draft — no code written against this yet
 **Date:** 2026-07-21
 
+> **Update (Nov 2026):** photos were removed. `PhotoAppearance` and `FaceGroup` below
+> no longer exist; schema version 3 drops them, deleting any stored face data. Family
+> details live on Apple Contacts cards, not in this schema.
+
 This document defines the persistence schema and the scoring logic that decides who
 appears on the Launchpad and why. It is the contract that the Vision prototype and
 the SwiftUI layer will both build against.
@@ -72,7 +76,7 @@ The model must be honest that its picture of contact is partial, which is why
 `confidence` exists and why the UI should say "since I last noticed" rather than
 "since you last spoke."
 
-### `PhotoAppearance`
+### `PhotoAppearance` (removed in v3)
 One row per (photo, detected person) pair. The output of the Vision pipeline.
 
 | Attribute | Type | Notes |
@@ -89,7 +93,7 @@ One row per (photo, detected person) pair. The output of the Vision pipeline.
 Store `localIdentifier`, never pixels. Keeps the DB small and means revoking photo
 permission genuinely revokes access.
 
-### `FaceGroup`
+### `FaceGroup` (removed in v3)
 One face cluster, belonging to a person. **A person may own several.**
 
 | Attribute | Type | Notes |

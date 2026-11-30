@@ -28,7 +28,7 @@ func createsAndFindsAPerson() {
 @Test @MainActor
 func nameMatchingIsCaseInsensitive() {
     let store = makeStore()
-    // "mum" from a face group and "Mum" from Contacts must not become two people.
+    // "mum" typed by hand and "Mum" from Contacts must not become two people.
     store.findOrCreatePerson(named: "Mum")
     store.findOrCreatePerson(named: "mum")
     store.findOrCreatePerson(named: "  Mum  ")
@@ -57,50 +57,6 @@ func existingPersonGainsDetailsWithoutDuplicating() {
 }
 
 @Test @MainActor
-func aPersonCanOwnSeveralFaceGroups() {
-    // The whole point of CDFaceGroup: a face that changed over time is several clusters,
-    // all belonging to one person.
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Baby")!
-
-    func snapshot(_ asset: String, day: Double) -> FaceGroupSnapshot {
-        let face = FaceDescriptor(
-            assetIdentifier: asset,
-            captureDate: Date(timeIntervalSince1970: day * 86_400),
-            detectionConfidence: 0.9, captureQuality: 0.8, relativeSize: 0.2,
-            yawDegrees: 0, rollDegrees: 0, embedding: Embedding(values: [1, 2, 3])
-        )
-        return FaceGroupSnapshot(cluster: FaceCluster(faces: [face]))
-    }
-
-    store.attachFaceGroups([snapshot("a", day: 100), snapshot("b", day: 300)], to: person)
-    #expect(store.faceGroups(for: person).count == 2)
-
-    // Groups are ordered chronologically, so "as a baby" precedes "now".
-    let groups = store.faceGroups(for: person)
-    #expect(groups[0].earliestCapture! < groups[1].earliestCapture!)
-}
-
-@Test @MainActor
-func attachingTheSameClusterTwiceIsIdempotent() {
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Sam")!
-
-    let face = FaceDescriptor(
-        assetIdentifier: "a", captureDate: Date(),
-        detectionConfidence: 0.9, captureQuality: 0.8, relativeSize: 0.2,
-        yawDegrees: 0, rollDegrees: 0, embedding: Embedding(values: [1, 2, 3])
-    )
-    let snapshot = FaceGroupSnapshot(cluster: FaceCluster(faces: [face]))
-
-    store.attachFaceGroups([snapshot], to: person)
-    store.attachFaceGroups([snapshot], to: person)
-
-    // Re-naming the same group must not duplicate it.
-    #expect(store.faceGroups(for: person).count == 1)
-}
-
-@Test @MainActor
 func interactionsRecordAndReadBack() {
     let store = makeStore()
     let person = store.findOrCreatePerson(named: "Priya")!
@@ -120,23 +76,6 @@ func launchpadActionsAreRecordedAtReducedConfidence() {
     // would suppress the person for 48 hours on the strength of a tap.
     #expect(InteractionSource.launchpadAction.confidence < InteractionSource.userLogged.confidence)
     #expect(InteractionSource.userLogged.confidence == 1.0)
-}
-
-@Test @MainActor
-func deletingAPersonRemovesTheirFaceGroups() {
-    // Faceprint data carries retention obligations — "delete" has to mean it.
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Tom")!
-    let face = FaceDescriptor(
-        assetIdentifier: "a", captureDate: Date(),
-        detectionConfidence: 0.9, captureQuality: 0.8, relativeSize: 0.2,
-        yawDegrees: 0, rollDegrees: 0, embedding: Embedding(values: [1, 2, 3])
-    )
-    store.attachFaceGroups([FaceGroupSnapshot(cluster: FaceCluster(faces: [face]))], to: person)
-    store.recordInteraction(with: person, kind: .call, source: .userLogged)
-
-    store.delete(person)
-    #expect(store.allPeople().isEmpty)
 }
 
 @Test @MainActor
@@ -161,4 +100,13 @@ func mutedPeopleArePersistedAndExcludedByTheScorer() {
 
     let ranked = RelationshipScorer().rank(store.scoringInputs(), now: Date())
     #expect(ranked.isEmpty)
+}
+
+@Test @MainActor
+func deletingAPersonRemovesThemAndTheirHistory() {
+    let store = makeStore()
+    let person = store.findOrCreatePerson(named: "Pat")!
+    store.recordInteraction(with: person, kind: .call, source: .userLogged)
+    store.delete(person)
+    #expect(store.allPeople().isEmpty)
 }

@@ -27,10 +27,6 @@ struct RootView: View {
             }
             .tabItem { Label("People", systemImage: "person.2") }
 
-            NavigationStack {
-                ScanView()
-            }
-            .tabItem { Label("Photos", systemImage: "photo.on.rectangle") }
         }
         // A Hearth Spark file AirDropped from the user's Mac, or opened from Files.
         .onOpenURL { url in

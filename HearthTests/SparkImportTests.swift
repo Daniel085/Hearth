@@ -158,3 +158,27 @@ func aFileFromANewerSparkIsRefused() throws {
     defer { SparkImport.delete(url) }
     #expect(throws: SparkError.unsupportedFile) { try SparkImport.load(url) }
 }
+
+@Test @MainActor
+func thisMonthNeverLandsInTheFuture() throws {
+    // Imported on 5 November with "last contact: November": mid-month would be the
+    // 15th, ten days ahead. Last noted must not say "in 10 days".
+    let store = makeStore()
+    let now = try #require(utc.date(from: DateComponents(year: 2026, month: 11, day: 5, hour: 9)))
+    store.importSpark([(sparkPerson("Jane Doe", lastContact: "2026-11"), nil)], calendar: utc, now: now)
+
+    let jane = try #require(store.person(named: "Jane Doe"))
+    #expect(store.lastInteraction(for: jane) == now)
+}
+
+@Test @MainActor
+func sparkImportFillsLastNotedForEveryoneWithAMonth() throws {
+    let store = makeStore()
+    store.importSpark([
+        (sparkPerson("Jane Doe", lastContact: "2026-08"), nil),
+        (sparkPerson("No Month"), nil),
+    ], calendar: utc)
+    #expect(store.lastInteraction(for: try #require(store.person(named: "Jane Doe"))) != nil)
+    // No month in the file means nothing is known — Last noted stays "Nothing yet".
+    #expect(store.lastInteraction(for: try #require(store.person(named: "No Month"))) == nil)
+}

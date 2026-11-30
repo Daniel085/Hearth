@@ -1,13 +1,10 @@
 import SwiftUI
-import Photos
 
 /// One person: how close they are, how often you want to be in touch, and what Hearth
 /// knows about them.
 ///
-/// The tier and cadence controls matter most. Closeness is user-assigned by design —
-/// photo frequency is a poor proxy, since you photograph a wedding you attended once far
-/// more than a sibling you call weekly — so this screen is where the ranking actually
-/// gets its signal. Until someone sets a tier, everyone sits at the default and the
+/// The tier and cadence controls matter most. Closeness is user-assigned by design, so
+/// this screen is where the ranking actually gets its signal. Until someone sets a tier, everyone sits at the default and the
 /// Launchpad is guessing.
 struct PersonDetailView: View {
     let personID: UUID
@@ -29,7 +26,7 @@ struct PersonDetailView: View {
                 closenessSection(person)
                 cadenceSection(person)
                 factsSection(person)
-                faceGroupsSection(person)
+                FamilySection(person: person, store: store) { reload() }
                 historySection(person)
                 dangerSection(person)
             } else {
@@ -68,7 +65,7 @@ struct PersonDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes them from Hearth, along with the face groups and history Hearth has recorded. Your photos and contacts are not affected.")
+            Text("This removes them from Hearth, along with the history Hearth has recorded. Their contact card is not affected.")
         }
         .onAppear(perform: reload)
     }
@@ -92,7 +89,7 @@ struct PersonDetailView: View {
         } header: {
             Text("How close are you?")
         } footer: {
-            Text("You set this, not Hearth. How often someone appears in your photos says little about how much they matter — you might photograph a wedding you attended once far more than a sibling you call every week.")
+            Text("You set this, not Hearth. It decides how often Hearth suggests getting in touch.")
         }
     }
 
@@ -143,19 +140,10 @@ struct PersonDetailView: View {
                 }
             }
 
-            let photos = store.photoCount(for: person)
-            if photos > 0 {
-                LabeledContent("Photos", value: "\(photos)")
-            }
-
-            if let range = store.photoDateRange(for: person) {
-                LabeledContent("Seen between", value: spanDescription(range))
-            }
-
             if let last = store.lastInteraction(for: person) {
                 // Hedged wording throughout: iOS exposes no call or message history, so
                 // Hearth knows when it last *noticed* contact, not when contact happened.
-                LabeledContent("Last noted", value: last.formatted(.relative(presentation: .named)))
+                LabeledContent("Last noted", value: lastNotedText(person, last))
             } else {
                 LabeledContent("Last noted", value: "Nothing yet")
             }
@@ -168,36 +156,22 @@ struct PersonDetailView: View {
         }
     }
 
+    /// A Hearth Spark summary knows only the month, so it says "around" that month
+    /// rather than a day count that would sound more exact than it is.
+    private func lastNotedText(_ person: CDPerson, _ last: Date) -> String {
+        if let latest = store.interactions(for: person).first,
+           latest.kind == InteractionKind.summary.rawValue {
+            return "Around \(latest.date.formatted(.dateTime.month(.wide).year())) · from your Mac"
+        }
+        return last.formatted(.relative(presentation: .named))
+    }
+
     private func workSummary(_ person: CDPerson) -> String? {
         switch (person.jobTitle, person.organization) {
         case let (title?, org?): "\(title) at \(org)"
         case let (title?, nil): title
         case let (nil, org?): org
         case (nil, nil): nil
-        }
-    }
-
-    @ViewBuilder
-    private func faceGroupsSection(_ person: CDPerson) -> some View {
-        let groups = store.faceGroups(for: person)
-        if !groups.isEmpty {
-            Section {
-                ForEach(groups, id: \.id) { group in
-                    FaceGroupRow(group: group, store: store)
-                        .swipeActions {
-                            Button("Not them", role: .destructive) {
-                                store.detach(group)
-                                reload()
-                            }
-                        }
-                }
-            } header: {
-                Text("Face groups")
-            } footer: {
-                Text(groups.count == 1
-                     ? "One group of photos Hearth matched to this person."
-                     : "\(groups.count) groups. A face that changes over time — a baby especially — shows up as several, and that's expected. Swipe to remove one that isn't them.")
-            }
         }
     }
 
@@ -252,91 +226,6 @@ struct PersonDetailView: View {
             cadenceDays = Double(tier.defaultCadenceDays)
         }
     }
-
-    private func spanDescription(_ range: ClosedRange<Date>) -> String {
-        let formatted = { (date: Date) in date.formatted(.dateTime.month(.abbreviated).year()) }
-        let start = formatted(range.lowerBound)
-        let end = formatted(range.upperBound)
-        return start == end ? start : "\(start) – \(end)"
-    }
-}
-
-/// One face group, with a strip of thumbnails so it's obvious who it is.
-struct FaceGroupRow: View {
-    let group: CDFaceGroup
-    let store: PersonStore
-
-    @State private var thumbnails: [UIImage] = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(spanText)
-                    .font(.subheadline.weight(.medium))
-                Spacer()
-                Text("\(store.appearances(in: group).count) photos")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if !thumbnails.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(Array(thumbnails.enumerated()), id: \.offset) { _, image in
-                            Image(uiImage: image)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 52, height: 52)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 2)
-        .task { await loadThumbnails() }
-    }
-
-    private var spanText: String {
-        guard let earliest = group.earliestCapture else { return "Undated" }
-        let latest = group.latestCapture ?? earliest
-        let f = { (d: Date) in d.formatted(.dateTime.month(.abbreviated).year()) }
-        return f(earliest) == f(latest) ? f(earliest) : "\(f(earliest)) – \(f(latest))"
-    }
-
-    private func loadThumbnails() async {
-        guard thumbnails.isEmpty else { return }
-        let identifiers = store.appearances(in: group).prefix(6).map(\.localIdentifier)
-        guard !identifiers.isEmpty else { return }
-
-        var loaded: [UIImage] = []
-        for identifier in identifiers {
-            if let image = await loadImage(identifier) { loaded.append(image) }
-        }
-        thumbnails = loaded
-    }
-
-    private func loadImage(_ identifier: String) async -> UIImage? {
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
-        guard let asset = assets.firstObject else { return nil }
-
-        return await withCheckedContinuation { continuation in
-            let options = PHImageRequestOptions()
-            options.isNetworkAccessAllowed = true
-            options.deliveryMode = .opportunistic
-            var resumed = false
-            PHImageManager.default().requestImage(
-                for: asset, targetSize: CGSize(width: 156, height: 156),
-                contentMode: .aspectFill, options: options
-            ) { image, info in
-                guard !resumed else { return }
-                let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-                if degraded { return }
-                resumed = true
-                continuation.resume(returning: image)
-            }
-        }
-    }
 }
 
 extension InteractionKind {
@@ -349,6 +238,7 @@ extension InteractionKind {
         case .calendarEvent: "Event"
         case .manual: "Noted"
         case .summary: "In touch (from your Mac)"
+        case .linkedIn: "LinkedIn"
         }
     }
 
@@ -361,6 +251,7 @@ extension InteractionKind {
         case .calendarEvent: "calendar"
         case .manual: "pencil"
         case .summary: "laptopcomputer"
+        case .linkedIn: "link"
         }
     }
 }

@@ -16,13 +16,22 @@ struct PeopleListView: View {
                 ContentUnavailableView {
                     Label("No one here yet", systemImage: "person.2")
                 } description: {
-                    Text("Add people from Contacts, by name, or by scanning your photos.")
+                    Text("Add people from Contacts, LinkedIn, your Mac, or by name.")
                 } actions: {
                     Button("Add someone") { showingAddPerson = true }
                         .buttonStyle(.borderedProminent)
                 }
             } else {
                 List {
+                    Section {
+                        NavigationLink {
+                            FamilyMappingView()
+                        } label: {
+                            Label("Family Details", systemImage: "figure.2.and.child.holdinghands")
+                        }
+                    } footer: {
+                        Text("Partners, children and anniversaries for the people closest to you, saved to their contact cards.")
+                    }
                     ForEach(people, id: \.id) { person in
                         NavigationLink {
                             PersonDetailView(personID: person.id)
@@ -92,8 +101,7 @@ struct PersonRow: View {
 
     private var subtitle: String {
         let tier = RelationshipTier(rawValue: person.tier) ?? .close
-        let photos = store.photoCount(for: person)
-        return photos > 0 ? "\(tier.label) · \(photos) photos" : tier.label
+        return tier.label
     }
 
     private var initials: String {

@@ -11,6 +11,7 @@ struct LinkedInImportView: View {
 
     @State private var connections: [LinkedInConnection] = []
     @State private var suggestions: [LinkedInConnection.ID: LinkedInSuggestion] = [:]
+    @State private var signals = LinkedInSignals()
     @State private var existing: Set<String> = []
     @State private var selected: Set<LinkedInConnection.ID> = []
     @State private var search = ""
@@ -82,20 +83,20 @@ struct LinkedInImportView: View {
                 Text("People already in Hearth keep their closeness.")
             }
 
-            let (suggested, others) = partitioned
-            if !suggested.isEmpty {
+            let sections = signals.sections(for: filtered, suggestions: suggestions)
+            let firstDuring = sections.first { if case .connectedDuring = $0.kind { return true } else { return false } }?.id
+            ForEach(sections) { section in
                 Section {
-                    ForEach(suggested) { row($0) }
+                    ForEach(section.connections) { row($0) }
                 } header: {
-                    Text("Suggested")
+                    Text("\(title(for: section.kind)) (\(section.connections.count))")
                 } footer: {
-                    Text("From endorsements, recommendations and employers you share. LinkedIn doesn't export messages, so people you only talk to there won't show here.")
+                    if case .personal = section.kind {
+                        Text("Strongest first. LinkedIn doesn't export messages, so people you only talk to there won't show up as suggestions.")
+                    } else if section.id == firstDuring {
+                        Text("LinkedIn only shares each person's current company, so colleagues who've since moved on can't be matched. They're grouped here by where you worked when you connected, newest first.")
+                    }
                 }
-            }
-            Section {
-                ForEach(others) { row($0) }
-            } header: {
-                Text(suggested.isEmpty ? "\(connections.count) connections" : "Everyone else")
             }
         }
         .searchable(text: $search, prompt: "Search name or company")
@@ -122,8 +123,8 @@ struct LinkedInImportView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(connection.fullName)
                         .foregroundStyle(.primary)
-                    if let work = connection.workSummary {
-                        Text(work)
+                    if let detail = detailLine(connection) {
+                        Text(detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -159,15 +160,32 @@ struct LinkedInImportView: View {
         }
     }
 
-    /// Suggested people strongest first, then everyone else alphabetically.
-    private var partitioned: (suggested: [LinkedInConnection], others: [LinkedInConnection]) {
-        var suggested: [LinkedInConnection] = []
-        var others: [LinkedInConnection] = []
-        for connection in filtered {
-            if suggestions[connection.id] != nil { suggested.append(connection) } else { others.append(connection) }
+    /// "Designer at Acme · connected Mar 2021"
+    private func detailLine(_ connection: LinkedInConnection) -> String? {
+        let connected = connection.connectedOn.map {
+            "connected " + $0.formatted(.dateTime.month(.abbreviated).year())
         }
-        suggested.sort { (suggestions[$0.id]?.score ?? 0) > (suggestions[$1.id]?.score ?? 0) }
-        return (suggested, others)
+        let parts = [connection.workSummary, connected].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func title(for kind: LinkedInListSection.Kind) -> String {
+        switch kind {
+        case .personal: "Recommended or endorsed you"
+        case let .worksAt(stay): "At \(stay.company) now · you were there \(span(stay))"
+        case let .connectedDuring(stay): "Connected while you were at \(stay.company) · \(span(stay))"
+        case .otherTimes: "Connected at other times"
+        case .all: "Connections"
+        }
+    }
+
+    /// "2020–2025", "2025–now", or a single year.
+    private func span(_ stay: EmployerStay) -> String {
+        let calendar = Calendar.current
+        let start = calendar.component(.year, from: stay.start)
+        guard let end = stay.end else { return "\(start)–now" }
+        let endYear = calendar.component(.year, from: end)
+        return start == endYear ? "\(start)" : "\(start)–\(endYear)"
     }
 
     // MARK: - Actions
@@ -184,6 +202,7 @@ struct LinkedInImportView: View {
             // A lone CSV gives connections only, with no suggestions.
             let csv: URL
             var signals = LinkedInSignals()
+            defer { self.signals = signals }
             if url.hasDirectoryPath {
                 guard let found = LinkedInExport.find("Connections.csv", in: url) else {
                     errorMessage = "That folder has no Connections.csv. Choose the unzipped LinkedIn export."

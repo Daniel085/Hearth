@@ -20,7 +20,7 @@ struct LaunchpadView: View {
                         NavigationLink {
                             PersonDetailView(personID: person.personID)
                         } label: {
-                            LaunchpadCard(person: person) { action in
+                            LaunchpadCard(person: person, actions: model.actions(for: person.personID)) { action in
                                 model.perform(action, for: person)
                             }
                         }
@@ -72,7 +72,7 @@ struct LaunchpadView: View {
             ContentUnavailableView {
                 Label("No one here yet", systemImage: "person.badge.plus")
             } description: {
-                Text("Add the people you want to stay close to. You can pick them from Contacts, type a name, or find them in your photos.")
+                Text("Add the people you want to stay close to. Pick them from Contacts, import from LinkedIn or your Mac, or type a name.")
             } actions: {
                 Button("Add someone") { showingAddPerson = true }
                     .buttonStyle(.borderedProminent)
@@ -90,6 +90,7 @@ struct LaunchpadView: View {
 /// One person, one reason, one action.
 struct LaunchpadCard: View {
     let person: ScoredPerson
+    var actions: [LaunchpadAction] = LaunchpadAction.available(hasEmail: true, hasLinkedIn: false)
     let onAction: (LaunchpadAction) -> Void
 
     var body: some View {
@@ -118,13 +119,21 @@ struct LaunchpadCard: View {
             }
 
             HStack(spacing: 8) {
-                ForEach(LaunchpadAction.allCases, id: \.self) { action in
+                ForEach(actions, id: \.self) { action in
                     Button {
                         onAction(action)
                     } label: {
-                        Label(action.label, systemImage: action.symbol)
-                            .labelStyle(.iconOnly)
-                            .frame(maxWidth: .infinity)
+                        Group {
+                            if action == .linkedIn {
+                                // No SF Symbol for LinkedIn; its "in" mark is what
+                                // people recognise.
+                                Text("in").font(.body.weight(.bold))
+                            } else {
+                                Label(action.label, systemImage: action.symbol)
+                                    .labelStyle(.iconOnly)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     .accessibilityLabel("\(action.label) \(person.displayName)")
@@ -146,13 +155,21 @@ struct LaunchpadCard: View {
 }
 
 enum LaunchpadAction: CaseIterable, Hashable {
-    case call, message, email, snooze
+    case call, message, email, linkedIn, snooze
+
+    /// The buttons a card shows. LinkedIn takes Email's place when there's no email
+    /// address but there is a profile — often the only written channel for a
+    /// colleague imported from LinkedIn.
+    static func available(hasEmail: Bool, hasLinkedIn: Bool) -> [LaunchpadAction] {
+        [.call, .message, (!hasEmail && hasLinkedIn) ? .linkedIn : .email, .snooze]
+    }
 
     var label: String {
         switch self {
         case .call: "Call"
         case .message: "Message"
         case .email: "Email"
+        case .linkedIn: "LinkedIn"
         case .snooze: "Not now"
         }
     }
@@ -162,6 +179,7 @@ enum LaunchpadAction: CaseIterable, Hashable {
         case .call: "phone"
         case .message: "message"
         case .email: "envelope"
+        case .linkedIn: "link"
         case .snooze: "clock"
         }
     }
@@ -170,12 +188,15 @@ enum LaunchpadAction: CaseIterable, Hashable {
 @MainActor
 final class LaunchpadModel: ObservableObject {
     @Published private(set) var people: [ScoredPerson] = []
+    /// Which buttons each card shows; LinkedIn stands in for Email where needed.
+    @Published private(set) var cardActions: [UUID: [LaunchpadAction]] = [:]
     @Published var actionError: String?
 
     private let scorer = RelationshipScorer()
     private let store = PersonStore()
     private let launcher = ContactLauncher()
     private let calendar = CalendarService()
+    private let family = FamilyContacts()
 
     var isEmpty: Bool { store.allPeople().isEmpty }
 
@@ -185,7 +206,40 @@ final class LaunchpadModel: ObservableObject {
         let events = calendar.upcomingEvents { attendees in
             store.matchPerson(to: attendees)
         }
-        people = scorer.rank(store.scoringInputs(upcomingEvents: events), now: Date())
+        people = scorer.rank(
+            store.scoringInputs(upcomingEvents: events, familyDates: familyDates()),
+            now: Date()
+        )
+        // Only for people on screen: one Contacts lookup each, tens at most.
+        let shown = Set(people.map(\.personID))
+        var actions: [UUID: [LaunchpadAction]] = [:]
+        for person in store.allPeople() where shown.contains(person.id) {
+            let hasEmail = person.contactIdentifier
+                .flatMap { ContactDetails.fetch(identifier: $0)?.email } != nil
+            actions[person.id] = LaunchpadAction.available(hasEmail: hasEmail, hasLinkedIn: person.linkedInURL != nil)
+        }
+        cardActions = actions
+    }
+
+    func actions(for personID: UUID) -> [LaunchpadAction] {
+        cardActions[personID] ?? LaunchpadAction.available(hasEmail: true, hasLinkedIn: false)
+    }
+
+    /// Family dates from the contact cards of people in the family-reminder tiers.
+    /// Read fresh each time: Contacts is the source of truth, so a date added in the
+    /// Contacts app shows up here without Hearth storing a copy.
+    private func familyDates() -> [UUID: [FamilyDate]] {
+        guard family.canAccess else { return [:] }
+        let tiers = FamilyScope.currentTiers
+        var dates: [UUID: [FamilyDate]] = [:]
+        for person in store.allPeople() {
+            guard tiers.contains(RelationshipTier(rawValue: person.tier) ?? .close),
+                  let identifier = person.contactIdentifier,
+                  let details = family.details(for: identifier)
+            else { continue }
+            dates[person.id] = details.dates
+        }
+        return dates
     }
 
     /// Asks for calendar access if it hasn't been decided, then refreshes.
@@ -212,7 +266,7 @@ final class LaunchpadModel: ObservableObject {
             store.setMuted(true, for: person)
             refresh()
 
-        case .call, .message, .email:
+        case .call, .message, .email, .linkedIn:
             Task {
                 let outcome = await launcher.launch(action, for: person)
                 switch outcome {
@@ -244,6 +298,16 @@ struct ContactLauncher {
     }
 
     func launch(_ action: LaunchpadAction, for person: CDPerson) async -> Outcome {
+        // LinkedIn needs only the profile link, which people imported from LinkedIn
+        // have even when they aren't linked to a contact.
+        if action == .linkedIn {
+            guard let profile = person.linkedInURL.flatMap(URL.init(string:)) else {
+                return .missingDetail("LinkedIn profile")
+            }
+            await UIApplication.shared.open(profile)
+            return .launched(.linkedIn)
+        }
+
         guard let identifier = person.contactIdentifier else {
             return .missingDetail(action == .email ? "email address" : "phone number")
         }
@@ -265,6 +329,11 @@ struct ContactLauncher {
             guard let email = details?.email else { return .missingDetail("email address") }
             url = URL(string: "mailto:\(email)")
             kind = .email
+        case .linkedIn:
+            // Handled above: opens their profile — in the LinkedIn app when installed
+            // — where Message is one tap away. LinkedIn has no supported link that
+            // opens a conversation with a given person directly.
+            return .cannotOpen
         case .snooze:
             return .cannotOpen
         }

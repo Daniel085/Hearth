@@ -64,6 +64,10 @@ struct ScoringInput: Sendable {
 
     var birthday: Date?
 
+    /// Relatives' birthdays and the anniversary, read from the person's contact card.
+    /// Only filled in for the tiers family reminders cover (see `FamilyScope`).
+    var familyDates: [FamilyDate] = []
+
     /// Start of a shared calendar event, if one is coming up.
     var upcomingEventDate: Date?
     var upcomingEventTitle: String?
@@ -98,7 +102,7 @@ struct ScoredPerson: Sendable, Identifiable {
         let contribution: Double
 
         enum Kind: Sendable, Hashable {
-            case overdue, birthday, upcomingEvent, nearbyPlace, recentlyContacted, fatigue
+            case overdue, birthday, familyDate, upcomingEvent, nearbyPlace, recentlyContacted, fatigue
         }
     }
 
@@ -109,10 +113,10 @@ struct ScoredPerson: Sendable, Identifiable {
     /// next to right now — technically the bigger term, but far less useful and slightly
     /// absurd. A time-and-place-specific reason always beats a general one.
     ///
-    /// Ordering: nearby > birthday > upcoming event > overdue. The negative terms
+    /// Ordering: nearby > birthday > family date > upcoming event > overdue. The negative terms
     /// (recently contacted, fatigue) explain a *low* score and are never a headline.
     var headline: String? {
-        let priority: [Reason.Kind] = [.nearbyPlace, .birthday, .upcomingEvent, .overdue]
+        let priority: [Reason.Kind] = [.nearbyPlace, .birthday, .familyDate, .upcomingEvent, .overdue]
         for kind in priority {
             if let reason = reasons.first(where: { $0.kind == kind && $0.contribution > 0 }) {
                 return reason.text
@@ -133,6 +137,9 @@ struct ScoredPerson: Sendable, Identifiable {
 struct ScoringWeights: Sendable {
     var cadence: Double = 1.0
     var birthday: Double = 2.5
+    /// A relative's birthday or the anniversary: a strong, specific reason, just below
+    /// the person's own birthday.
+    var familyDate: Double = 2.0
     var calendar: Double = 2.0
     var place: Double = 1.5
     var recentlyContacted: Double = 3.0
@@ -178,6 +185,15 @@ struct RelationshipScorer: Sendable {
         if let days = daysUntilBirthday(input, now: now, calendar: calendar),
            let spike = birthdayProximity(daysAway: days) {
             add(.birthday, birthdayText(input, daysAway: days), weights.birthday * spike)
+        }
+
+        // Family dates: a child's or partner's birthday, the anniversary.
+        for date in input.familyDates {
+            if let days = daysUntil(month: date.month, day: date.day, now: now, calendar: calendar),
+               let spike = birthdayProximity(daysAway: days) {
+                add(.familyDate, familyDateText(input, date, daysAway: days, now: now, calendar: calendar),
+                    weights.familyDate * spike)
+            }
         }
 
         // Upcoming shared event.
@@ -253,6 +269,12 @@ struct RelationshipScorer: Sendable {
 
         let components = calendar.dateComponents([.month, .day], from: birthday)
         guard let month = components.month, let day = components.day else { return nil }
+        return daysUntil(month: month, day: day, now: now, calendar: calendar)
+    }
+
+    /// Days until the next occurrence of a month and day. A 29 February date falls on
+    /// 28 February in other years, so it still gets a reminder.
+    func daysUntil(month: Int, day: Int, now: Date, calendar: Calendar) -> Int? {
 
         let today = calendar.startOfDay(for: now)
         let thisYear = calendar.component(.year, from: today)
@@ -263,6 +285,11 @@ struct RelationshipScorer: Sendable {
             next.year = year
             next.month = month
             next.day = day
+            if month == 2, day == 29,
+               let feb = calendar.range(of: .day, in: .month, for: calendar.date(from: DateComponents(year: year, month: 2)) ?? now),
+               feb.count < 29 {
+                next.day = 28
+            }
             guard let date = calendar.date(from: next) else { continue }
             let start = calendar.startOfDay(for: date)
             if start >= today {
@@ -300,6 +327,53 @@ struct RelationshipScorer: Sendable {
         case 1: return "\(first)'s birthday is tomorrow"
         default: return "\(first)'s birthday is in \(daysAway) days"
         }
+    }
+
+    /// "Sam's daughter Ava turns 5 on Saturday", "Sam & Priya's 10th anniversary is tomorrow".
+    func familyDateText(_ input: ScoringInput, _ date: FamilyDate, daysAway: Int, now: Date, calendar: Calendar) -> String {
+        let first = input.displayName.split(separator: " ").first.map(String.init) ?? input.displayName
+        let when = whenText(daysAway: daysAway, now: now, calendar: calendar)
+        // The year the date falls in, so a December birthday seen from January counts right.
+        let occurrenceYear = calendar.date(byAdding: .day, value: daysAway, to: now)
+            .map { calendar.component(.year, from: $0) } ?? calendar.component(.year, from: now)
+        let years = date.year.map { occurrenceYear - $0 }
+
+        switch date.kind {
+        case let .birthday(name, relationship):
+            if let years, years > 0, years < 120 {
+                return "\(first)'s \(relationship) \(name) turns \(years) \(when)"
+            }
+            return "\(first)'s \(relationship) \(name) has a birthday \(when)"
+        case let .anniversary(partnerName):
+            let couple = partnerName.map { "\(first) & \($0)'s" } ?? "\(first)'s"
+            if let years, years > 0 {
+                return "\(couple) \(Self.ordinal(years)) anniversary is \(when)"
+            }
+            return "\(couple) anniversary is \(when)"
+        }
+    }
+
+    /// "today", "tomorrow", "on Saturday" within the week, then "in 9 days".
+    private func whenText(daysAway: Int, now: Date, calendar: Calendar) -> String {
+        switch daysAway {
+        case 0: return "today"
+        case 1: return "tomorrow"
+        case 2...6:
+            guard let date = calendar.date(byAdding: .day, value: daysAway, to: now) else { return "in \(daysAway) days" }
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.setLocalizedDateFormatFromTemplate("EEEE")
+            return "on \(formatter.string(from: date))"
+        default:
+            return "in \(daysAway) days"
+        }
+    }
+
+    private static func ordinal(_ n: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .ordinal
+        return formatter.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
     private func eventText(_ input: ScoringInput, daysAway: Int) -> String {

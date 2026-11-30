@@ -30,7 +30,7 @@ final class CalendarService {
 
     /// Requests full calendar access. Returns whether it was granted.
     ///
-    /// Calendar is optional, like photos: the app is fully usable without it, cadence and
+    /// Calendar is optional: the app is fully usable without it, cadence and
     /// birthdays still work, and denial is not a dead end.
     func requestAccess() async -> Bool {
         (try? await store.requestFullAccessToEvents()) ?? false

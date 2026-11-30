@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import SQLite3
 import CoreData
 @testable import Hearth
 
@@ -242,4 +243,121 @@ func recommendationsOutrankEndorsementsAndStrangersGetNothing() {
     #expect(rosa?.reasons == ["Endorsed you 2×"])
     #expect((omar?.score ?? 0) > (rosa?.score ?? 0))
     #expect(signals.suggestion(for: connection("No", "One", slug: "nobody")) == nil)
+}
+
+// MARK: - List order
+
+@Test
+func backToBackRolesMergeIntoOneStayNewestFirst() throws {
+    let stays = signals.stays
+    #expect(stays.map(\.company) == ["Contoso", "Fabrikam"])
+    #expect(stays[0].end == nil)                       // still there
+    let fabrikam = stays[1]
+    // Export dates are parsed in UTC; read them back the same way.
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    #expect(utc.component(.year, from: fabrikam.start) == 2020)
+    #expect(fabrikam.end.map { utc.component(.year, from: $0) } == 2025)
+}
+
+@Test
+func sectionsExplainTheOrder() throws {
+    let now = try #require(LinkedInConnectionsParser.parseDate("15 Nov 2026"))
+    let people = [
+        connection("Omar", "Haddad", slug: "omar"),                                             // recommended
+        connection("Zed", "Late", slug: "zed", company: "Contoso", connected: "1 Mar 2026"),    // colleague now
+        connection("Amy", "Early", slug: "amy", company: "Contoso", connected: "1 Mar 2015"),   // works there, not overlapped
+        connection("Lee", "Moved", slug: "lee", company: "Elsewhere", connected: "10 Jun 2021"),// left Fabrikam?
+        connection("Kim", "Moved", slug: "kim-moved", company: "Elsewhere", connected: "10 Jun 2023"),
+        connection("Old", "Friend", slug: "old", company: "Elsewhere", connected: "1 Jan 2012"),
+    ]
+    let suggestions = Dictionary(uniqueKeysWithValues: people.compactMap { p in
+        signals.suggestion(for: p, now: now).map { (p.id, $0) }
+    })
+
+    let sections = signals.sections(for: people, suggestions: suggestions, now: now)
+    let shape = sections.map { section -> String in
+        let names = section.connections.map(\.firstName).joined(separator: ",")
+        switch section.kind {
+        case .personal: return "personal:\(names)"
+        case let .worksAt(stay): return "at \(stay.company):\(names)"
+        case let .connectedDuring(stay): return "during \(stay.company):\(names)"
+        case .otherTimes: return "other:\(names)"
+        case .all: return "all:\(names)"
+        }
+    }
+    #expect(shape == [
+        "personal:Omar",
+        "at Contoso:Zed,Amy",          // connected while you were there comes first
+        "during Fabrikam:Kim,Lee",     // likely former colleagues, newest connection first
+        "other:Old",
+    ])
+}
+
+@Test
+func withoutHistoryTheListIsSimplyAlphabetical() {
+    let plain = LinkedInSignals()
+    let people = [connection("Zoe", "Z", slug: "z"), connection("Al", "A", slug: "a")]
+    let sections = plain.sections(for: people, suggestions: [:])
+    #expect(sections.count == 1)
+    #expect(sections[0].connections.map(\.firstName) == ["Al", "Zoe"])
+}
+
+// MARK: - Photos removed
+
+@Test @MainActor
+func upgradingDeletesFaceDataAndKeepsPeople() throws {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("Hearth.sqlite")
+
+    // A v2 store from before Photos was removed, holding a face group and a photo.
+    let v2 = HearthModel.history[1]
+    let old = NSPersistentStoreCoordinator(managedObjectModel: v2)
+    let oldStore = try old.addPersistentStore(type: .sqlite, at: url)
+    let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+    context.persistentStoreCoordinator = old
+    let person = NSManagedObject(entity: v2.entitiesByName["CDPerson"]!, insertInto: context)
+    person.setValue(UUID(), forKey: "id")
+    person.setValue("Mum", forKey: "displayName")
+    person.setValue(Date(), forKey: "createdAt")
+    person.setValue(Date(), forKey: "updatedAt")
+    let group = NSManagedObject(entity: v2.entitiesByName["CDFaceGroup"]!, insertInto: context)
+    group.setValue(UUID(), forKey: "id")
+    group.setValue(UUID(), forKey: "clusterID")
+    group.setValue(Date(), forKey: "createdAt")
+    group.setValue(person, forKey: "person")
+    let photo = NSManagedObject(entity: v2.entitiesByName["CDPhotoAppearance"]!, insertInto: context)
+    photo.setValue(UUID(), forKey: "id")
+    photo.setValue("asset-1", forKey: "localIdentifier")
+    photo.setValue(Data([1, 2, 3]), forKey: "embedding")
+    photo.setValue(person, forKey: "person")
+    photo.setValue(group, forKey: "faceGroup")
+    try context.save()
+    try old.remove(oldStore)
+
+    try PersistenceController.migrateIfNeeded(storeAt: url)
+
+    let new = NSPersistentStoreCoordinator(managedObjectModel: HearthModel.shared)
+    _ = try new.addPersistentStore(type: .sqlite, at: url)
+    let newContext = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+    newContext.persistentStoreCoordinator = new
+    #expect(PersonStore(context: newContext).person(named: "Mum") != nil)
+    #expect(HearthModel.shared.entitiesByName["CDFaceGroup"] == nil)
+    #expect(HearthModel.shared.entitiesByName["CDPhotoAppearance"] == nil)
+
+    // The face tables are gone from the file itself, not just unreachable.
+    var tables: Set<String> = []
+    var db: OpaquePointer?
+    guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { Issue.record("open failed"); return }
+    defer { sqlite3_close(db) }
+    var statement: OpaquePointer?
+    sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type = 'table'", -1, &statement, nil)
+    while sqlite3_step(statement) == SQLITE_ROW { tables.insert(String(cString: sqlite3_column_text(statement, 0))) }
+    sqlite3_finalize(statement)
+    #expect(tables.contains("ZCDPERSON"))
+    #expect(!tables.contains("ZCDFACEGROUP"))
+    #expect(!tables.contains("ZCDPHOTOAPPEARANCE"))
 }

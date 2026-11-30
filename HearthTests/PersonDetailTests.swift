@@ -15,16 +15,6 @@ private func makeStore() -> PersonStore {
     return PersonStore(context: container.viewContext)
 }
 
-@MainActor
-private func face(_ asset: String, day: Double) -> FaceDescriptor {
-    FaceDescriptor(
-        assetIdentifier: asset,
-        captureDate: Date(timeIntervalSince1970: day * 86_400),
-        detectionConfidence: 0.9, captureQuality: 0.8, relativeSize: 0.2,
-        yawDegrees: 0, rollDegrees: 0, embedding: Embedding(values: [1, 2, 3])
-    )
-}
-
 @Test @MainActor
 func tierChangesPersistAndDriveCadence() {
     let store = makeStore()
@@ -58,13 +48,13 @@ func customCadenceOverridesTierAndClearsBackToNil() {
 func renamingKeepsTheSamePersonAndTheirData() {
     let store = makeStore()
     let person = store.findOrCreatePerson(named: "Sara")!
-    store.attachFaceGroups([FaceGroupSnapshot(cluster: FaceCluster(faces: [face("a", day: 10)]))], to: person)
+    store.recordInteraction(with: person, kind: .call, source: .userLogged)
 
     store.setDisplayName("Sarah Chen", for: person)
 
     #expect(store.allPeople().count == 1)
     #expect(store.person(named: "Sarah Chen") != nil)
-    #expect(store.faceGroups(for: person).count == 1)
+    #expect(store.interactions(for: person).count == 1)
 }
 
 @Test @MainActor
@@ -73,51 +63,6 @@ func renamingToBlankIsIgnored() {
     let person = store.findOrCreatePerson(named: "Sam")!
     store.setDisplayName("   ", for: person)
     #expect(person.displayName == "Sam")
-}
-
-@Test @MainActor
-func photoCountUsesDistinctAssetsNotFaces() {
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Sam")!
-    // Three faces, two photos — a burst shouldn't inflate the count.
-    let cluster = FaceCluster(faces: [
-        face("shot1", day: 10), face("shot1", day: 10), face("shot2", day: 11),
-    ])
-    store.attachFaceGroups([FaceGroupSnapshot(cluster: cluster)], to: person)
-    #expect(store.photoCount(for: person) == 2)
-}
-
-@Test @MainActor
-func photoDateRangeSpansAllGroups() {
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Baby")!
-    store.attachFaceGroups([
-        FaceGroupSnapshot(cluster: FaceCluster(faces: [face("a", day: 100)])),
-        FaceGroupSnapshot(cluster: FaceCluster(faces: [face("b", day: 500)])),
-    ], to: person)
-
-    let range = store.photoDateRange(for: person)
-    #expect(range != nil)
-    #expect(range!.lowerBound == Date(timeIntervalSince1970: 100 * 86_400))
-    #expect(range!.upperBound == Date(timeIntervalSince1970: 500 * 86_400))
-}
-
-@Test @MainActor
-func detachingAGroupLeavesThePersonIntact() {
-    let store = makeStore()
-    let person = store.findOrCreatePerson(named: "Sam")!
-    store.attachFaceGroups([
-        FaceGroupSnapshot(cluster: FaceCluster(faces: [face("a", day: 10)])),
-        FaceGroupSnapshot(cluster: FaceCluster(faces: [face("b", day: 20)])),
-    ], to: person)
-    #expect(store.faceGroups(for: person).count == 2)
-
-    // "Not them" removes one group without destroying the person.
-    let group = store.faceGroups(for: person)[0]
-    store.detach(group)
-
-    #expect(store.allPeople().count == 1)
-    #expect(store.faceGroups(for: person).count == 1)
 }
 
 @Test @MainActor

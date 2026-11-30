@@ -1,5 +1,9 @@
 # Vision Prototype — Findings
 
+> **Archived (Nov 2026).** Hearth's photo-scanning feature was removed; the app no
+> longer reads the photo library or stores face data. This research is kept for
+> reference, for example if Hearth Spark ever reads Photos' own People data on the Mac.
+
 **Status:** Prototype builds and unit-tests pass; **not yet validated against a real photo library**
 **Date:** 2026-07-21
 **Code:** [`prototypes/FaceClustering`](../prototypes/FaceClustering)

@@ -2,15 +2,7 @@ import SwiftUI
 import Contacts
 import ContactsUI
 
-/// Adds people without touching the photo library.
-///
-/// Photos are one way to find the people who matter, not the only one — and not a
-/// requirement. Everything downstream (cadence, birthdays, scoring, the Launchpad) works
-/// with no photo access at all; scanning only *seeds* the list faster.
-///
-/// This also happens to be the strongest privacy mitigation available: an app that is
-/// fully usable without ever generating a faceprint is a far weaker target under BIPA
-/// than one where scanning is step one of onboarding. See `docs/core-ml-comparison.md` §3.
+/// Adds people: from Contacts, from a LinkedIn export, or by name.
 struct AddPersonView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = PersonStore()

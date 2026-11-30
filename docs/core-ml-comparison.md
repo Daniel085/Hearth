@@ -1,5 +1,9 @@
 # Vision FeaturePrint vs. a bundled Core ML face model
 
+> **Archived (Nov 2026).** Hearth's photo-scanning feature was removed; the app no
+> longer reads the photo library or stores face data. This research is kept for
+> reference, for example if Hearth Spark ever reads Photos' own People data on the Mac.
+
 **Date:** 2026-07-21
 **Status:** Research summary. Not legal advice — §3 needs a lawyer before shipping.
 
