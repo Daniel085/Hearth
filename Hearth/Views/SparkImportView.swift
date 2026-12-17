@@ -198,6 +198,8 @@ struct SparkImportView: View {
         let chosen = file.people.indices.filter(selected.contains)
         let wasInHearth = chosen.filter { existing.contains(file.people[$0].name.lowercased()) }.count
         let added = store.importSpark(chosen.map { (file.people[$0], matches[$0]) })
+        // Pairing for "Keep Hearth up to date": the Mac sends its key inside the file.
+        if let key = file.syncKey { MacSyncClient.pair(key: key) }
         summary = Summary(
             added: added,
             updated: wasInHearth,

@@ -1,7 +1,20 @@
 import HearthSparkCore
 import SwiftUI
 
+/// Two ways in: the app the user opens, or the opt-in background sync, which the
+/// LaunchAgent starts with `--sync` and which never shows a window.
 @main
+enum Entry {
+    static func main() {
+        if CommandLine.arguments.contains("--sync") {
+            let result = MacSync.run()
+            if case .failed = result { exit(1) }
+            exit(0)
+        }
+        HearthSparkApp.main()
+    }
+}
+
 struct HearthSparkApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
@@ -13,6 +26,7 @@ struct HearthSparkApp: App {
                 // Permissions change in System Settings while the app is open.
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     appDelegate.model.refreshPermissions()
+                    appDelegate.model.refreshSyncStatus()
                 }
         }
         .windowResizability(.contentMinSize)
@@ -142,6 +156,8 @@ struct PermissionsView: View {
                     .padding(8)
                 }
 
+                SyncSection()
+
                 Text("Permissions").font(.headline)
 
                 PermissionRow(
@@ -232,6 +248,73 @@ extension PermissionsView {
         let names = SparkSource.handleSources.filter(model.enabledSources.contains).map { $0 == .calls ? "call history" : $0.name }
         guard names.count > 1 else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " and " + names.last!
+    }
+}
+
+/// "Keep Hearth up to date": opt-in, explained in full before it's switched on.
+struct SyncSection: View {
+    @EnvironmentObject var model: SparkModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Keep Hearth up to date").font(.headline)
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle(isOn: Binding(get: { model.syncEnabled }, set: { model.setSync($0) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Update Hearth in the background").font(.body.weight(.medium))
+                            Text("Every few hours, checks when you were last in touch with the people in Hearth — only them — so Hearth can suggest who to reach out to.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.switch)
+
+                    if model.syncEnabled {
+                        Divider()
+                        Text("Only the date of your last contact with each person goes to Hearth, through a \"Hearth Sync\" folder in iCloud Drive. It's encrypted with a key only your Mac and iPhone hold, so neither Hearth's makers nor Apple can read it. Hearth Spark still never connects to the internet; macOS syncs the folder.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Kept while this is on: the key in this Mac's Keychain and one encrypted file in iCloud Drive. Turning it off deletes both.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        status
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        switch model.syncAgentStatus {
+        case .requiresApproval:
+            HStack {
+                Label("Allow Hearth Spark under Login Items so it can run in the background.", systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                Spacer()
+                Button("Open Login Items") { model.openLoginItems() }
+            }
+        case .enabled:
+            Label(lastRunText, systemImage: "checkmark.circle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        default:
+            Label("The background job isn't running. Turn this off and on again.", systemImage: "exclamationmark.circle")
+                .font(.callout)
+        }
+    }
+
+    private var lastRunText: String {
+        guard let last = MacSync.lastRun else {
+            return "On. Send Hearth a Spark file once to pair your iPhone; updates start after Hearth shares its list."
+        }
+        return "On. Last updated \(last.formatted(.relative(presentation: .named)))."
     }
 }
 

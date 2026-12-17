@@ -159,9 +159,19 @@ struct PersonDetailView: View {
     /// A Hearth Spark summary knows only the month, so it says "around" that month
     /// rather than a day count that would sound more exact than it is.
     private func lastNotedText(_ person: CDPerson, _ last: Date) -> String {
-        if let latest = store.interactions(for: person).first,
-           latest.kind == InteractionKind.summary.rawValue {
-            return "Around \(latest.date.formatted(.dateTime.month(.wide).year())) · from your Mac"
+        if let latest = store.interactions(for: person).first {
+            switch InteractionSource(rawValue: latest.source) {
+            case .sparkImport:
+                return "Around \(latest.date.formatted(.dateTime.month(.wide).year())) · from your Mac"
+            case .macSync:
+                // A day, not a time: "today", "yesterday", "3 days ago".
+                let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: latest.date),
+                                                           to: Calendar.current.startOfDay(for: Date())).day ?? 0
+                let when = days <= 0 ? "Today" : days == 1 ? "Yesterday" : "\(days) days ago"
+                return "\(when) · from your Mac"
+            default:
+                break
+            }
         }
         return last.formatted(.relative(presentation: .named))
     }

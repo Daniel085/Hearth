@@ -28,7 +28,7 @@ public enum SparkSource: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    func read(now: Date) throws -> [String: HandleStats] {
+    public func read(now: Date) throws -> [String: HandleStats] {
         switch self {
         case .messages: try MessagesSource.read(now: now)
         case .calls: try CallsSource.read(now: now)
@@ -93,7 +93,7 @@ public struct SparkScan {
 
     /// Reads each enabled source and merges the counts. `read` is never called for a
     /// source that's switched off.
-    static func gather(
+    public static func gather(
         _ enabled: Set<SparkSource>,
         read: (SparkSource) throws -> [String: HandleStats]
     ) -> ([String: HandleStats], [Review.SourceReport]) {

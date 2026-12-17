@@ -123,9 +123,60 @@ view. "Exact file contents" shows the bytes as they'll be sent.
 - **Command-line tool:** nothing, unless you pass `--write`; then exactly that one file.
 
 Scan results live in memory only, and the app clears them as soon as you confirm, save
-or discard. No cache, no logs, no analytics, and no network connections at all. Both the
+or discard. No cache, no logs, no analytics, and no network connections at all. The one exception is the opt-in sync below, which keeps exactly what it lists. Both the
 app and the tool end by stating what they left behind. Spark files are git-ignored
 (`*.hearthspark`).
+
+## Keep Hearth up to date (opt-in)
+
+Off by default on both devices. When the user turns it on in Hearth Spark, Spark keeps
+Hearth's "Last noted" dates current for contact that didn't start in Hearth. The data
+is used only to feed Hearth's suggestions of who to reach out to.
+
+**How it flows.** Two files in a "Hearth Sync" folder in the user's iCloud Drive:
+
+| File | Written by | Contains |
+|---|---|---|
+| `roster.hearthsync` | Hearth, each time it opens | For each person in Hearth who is linked to a contact: Hearth's own random ID for them, and salted hashes of their numbers and emails. A fresh salt every time. No names. |
+| `report.hearthsync` | Spark, every 4 hours | For each of those IDs, the day of the most recent contact Spark can see. No channel, no counts, no content. People Spark saw nothing for are left out. |
+
+Spark looks up only the people on Hearth's roster — never anyone else in the address
+book — and reports them by the IDs Hearth gave them, so Spark never learns names
+from the roster and the report carries none.
+
+**Who can read it.** Both files are encrypted with AES-GCM (CryptoKit) using a 256-bit
+key made on the Mac when sync is turned on. The key lives only in the Mac's Keychain
+and the iPhone's Keychain, marked this-device-only and never synced to iCloud
+Keychain. It reaches the iPhone once, inside a Spark file the user sends by AirDrop
+(the review screen shows that a key is included but hides its value). iCloud stores
+only ciphertext, so neither Hearth's developers nor Apple can read it, with or without
+Advanced Data Protection. A file sealed with another key, or altered, fails to open.
+
+**Still no network.** Spark writes a file to a folder on the Mac; macOS syncs it to
+iCloud. Spark opens no connection, and the build check above still passes.
+
+**The background job.** A LaunchAgent inside the app reruns Hearth Spark with `--sync`
+every 4 hours. It reads only the sources the user left switched on (Messages, call
+history, Mail; never a LinkedIn export), writes the report, and exits. macOS lists it
+under Login Items, where it can also be switched off. It keeps no log.
+
+**What's kept while it's on**, and nothing more:
+
+- Mac: the key (Keychain); the on/off setting, chosen sources and last-run time (app
+  preferences); `report.hearthsync` in iCloud Drive.
+- iPhone: the key (Keychain); a bookmark to the folder the user chose; the last-check
+  time; `roster.hearthsync` in iCloud Drive.
+- In Hearth: the dates themselves, as "Last noted · from your Mac" (source `macSync`,
+  trusted at 0.8 — below the user's own logging, above a Launchpad tap).
+
+**Turning it off.** In Spark: unregisters the background job, deletes the key, deletes
+`report.hearthsync`, and clears its settings. On the iPhone (People → Updates from
+Your Mac): deletes `roster.hearthsync`, the key and the folder bookmark. Dates already
+noted stay in Hearth, like any other history, until the person is deleted.
+
+**Limits.** People not linked to a contact can't be watched (there are no numbers to
+match). Updates reach the iPhone when Hearth is opened, not in the background. Both
+devices need iCloud Drive on. The key is only as safe as the devices' Keychains.
 
 ## No network, checked at build time
 

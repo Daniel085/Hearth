@@ -28,7 +28,7 @@ let package = Package(
         .executableTarget(
             name: "HearthSparkApp",
             dependencies: ["HearthSparkCore"],
-            exclude: ["Info.plist", "HearthSpark.entitlements"],
+            exclude: ["Info.plist", "HearthSpark.entitlements", "com.danielororke.HearthSpark.sync.plist"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(

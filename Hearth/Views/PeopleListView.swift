@@ -32,6 +32,15 @@ struct PeopleListView: View {
                     } footer: {
                         Text("Partners, children and anniversaries for the people closest to you, saved to their contact cards.")
                     }
+                    Section {
+                        NavigationLink {
+                            MacSyncView()
+                        } label: {
+                            Label("Updates from Your Mac", systemImage: "laptopcomputer.and.iphone")
+                        }
+                    } footer: {
+                        Text("Optional. Hearth Spark on your Mac tells Hearth when you were last in touch, privately.")
+                    }
                     ForEach(people, id: \.id) { person in
                         NavigationLink {
                             PersonDetailView(personID: person.id)

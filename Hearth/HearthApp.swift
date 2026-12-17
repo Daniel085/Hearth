@@ -14,6 +14,7 @@ struct HearthApp: App {
 
 struct RootView: View {
     @State private var incomingSpark: IncomingSpark?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView {
@@ -35,5 +36,11 @@ struct RootView: View {
             }
         }
         .sheet(item: $incomingSpark) { SparkImportView(url: $0.url) }
+        // "Keep Hearth up to date": exchange files with the Mac each time Hearth opens.
+        // Does nothing unless the user paired and chose the folder.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, MacSyncClient.isActive else { return }
+            Task { await MacSyncClient.sync(store: PersonStore()) }
+        }
     }
 }

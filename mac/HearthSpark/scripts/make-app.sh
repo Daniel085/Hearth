@@ -21,6 +21,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/HearthSparkApp"
 cp Sources/HearthSparkApp/Info.plist "$APP/Contents/Info.plist"
+# The opt-in background sync's LaunchAgent. Inert until the user turns sync on.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cp Sources/HearthSparkApp/com.danielororke.HearthSpark.sync.plist "$APP/Contents/Library/LaunchAgents/"
 
 IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
   | grep -E '"(Developer ID Application|Apple Development):' | head -1 \

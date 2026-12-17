@@ -1,6 +1,7 @@
 import AppKit
 import Contacts
 import HearthSparkCore
+import ServiceManagement
 import SwiftUI
 
 /// Drives the app: check permissions, scan, review, send, then report what was kept.
@@ -27,7 +28,12 @@ final class SparkModel: NSObject, ObservableObject {
     @Published var tierOverrides: [Int: SparkTier] = [:]
     /// Sources the user has switched on. All, to start; held for this session only,
     /// like everything else.
-    @Published var enabledSources = Set(SparkSource.handleSources)
+    @Published var enabledSources = Set(SparkSource.handleSources) {
+        didSet { if MacSync.isEnabled { MacSync.sources = enabledSources } }
+    }
+    /// "Keep Hearth up to date" — opt-in background sync.
+    @Published var syncEnabled = MacSync.isEnabled
+    @Published var syncAgentStatus = MacSync.agent.status
     /// The unzipped LinkedIn export the user chose. LinkedIn stays off until there is one.
     @Published var linkedInFolder: URL?
     @Published var errorMessage: String?
@@ -113,8 +119,36 @@ final class SparkModel: NSObject, ObservableObject {
 
     /// Exactly what would be sent: the file with only the ticked people.
     var fileToSend: SparkFile? {
-        scan?.result.file.reviewed(keeping: included, tiers: tierOverrides)
+        guard var file = scan?.result.file.reviewed(keeping: included, tiers: tierOverrides) else { return nil }
+        // Pairing: while sync is on, each Spark file carries the key to the iPhone.
+        if MacSync.isEnabled { file.syncKey = SyncKeychain.read() }
+        return file
     }
+
+    // MARK: Sync
+
+    func setSync(_ on: Bool) {
+        if on {
+            do {
+                _ = try MacSync.enable(sources: enabledSources)
+                syncEnabled = true
+            } catch {
+                syncEnabled = MacSync.isEnabled
+                errorMessage = "Couldn't turn on updates: \(error.localizedDescription)"
+            }
+        } else {
+            MacSync.disable()
+            syncEnabled = false
+        }
+        syncAgentStatus = MacSync.agent.status
+    }
+
+    func refreshSyncStatus() {
+        syncEnabled = MacSync.isEnabled
+        syncAgentStatus = MacSync.agent.status
+    }
+
+    func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
 
     func tier(at index: Int) -> SparkTier? {
         tierOverrides[index] ?? scan?.result.file.people[index].suggestedTier
@@ -129,8 +163,12 @@ final class SparkModel: NSObject, ObservableObject {
         }
     }
 
+    /// The file as it will be sent, with the sync key's value hidden: it's a secret,
+    /// and the review only needs to show that it's there.
     var fileContents: String {
-        guard let data = try? fileToSend?.encoded() else { return "" }
+        guard var file = fileToSend else { return "" }
+        if file.syncKey != nil { file.syncKey = "(hidden — a key only your devices hold)" }
+        guard let data = try? file.encoded() else { return "" }
         return String(decoding: data, as: UTF8.self)
     }
 

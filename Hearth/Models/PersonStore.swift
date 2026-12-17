@@ -241,6 +241,28 @@ final class PersonStore: ObservableObject {
         save()
     }
 
+    // MARK: - Mac sync
+
+    /// Records each person's latest contact from a Hearth Spark sync report, when it's
+    /// newer than anything Hearth already knows. Returns how many people moved.
+    ///
+    /// The report names people only by Hearth's own random IDs, and gives a day.
+    @discardableResult
+    func applyMacSync(_ report: SyncReport, now: Date = Date(), calendar: Calendar = .current) -> Int {
+        var updated = 0
+        for person in allPeople() {
+            guard let day = report.lastContact[person.id.uuidString],
+                  let noon = HearthSync.date(fromDay: day, calendar: calendar)
+            else { continue }
+            // Noon stands in for "that day"; never later than now.
+            let date = min(noon, now)
+            guard (lastInteraction(for: person) ?? .distantPast) < date else { continue }
+            recordInteraction(with: person, kind: .summary, source: .macSync, date: date)
+            updated += 1
+        }
+        return updated
+    }
+
     // MARK: - Scoring bridge
 
     /// Snapshots every person into the plain values the scorer expects.
@@ -350,6 +372,10 @@ enum InteractionSource: Int16, Sendable {
     /// The month of last contact from Hearth Spark on the user's Mac. A month, not a
     /// moment, and counted from data Hearth never saw — so trusted least.
     case sparkImport = 4
+    /// The day of last contact, from the opt-in background sync with Hearth Spark.
+    /// Observed by the Mac in Messages, calls or Mail, so trusted nearly as much as a
+    /// calendar event — but Hearth can't see which, or whether it went both ways.
+    case macSync = 5
 
     /// How much this source is trusted.
     ///
@@ -362,6 +388,7 @@ enum InteractionSource: Int16, Sendable {
         case .calendar: 0.9
         case .launchpadAction: 0.6
         case .sparkImport: 0.4
+        case .macSync: 0.8
         case .photoInference: 0.5
         }
     }

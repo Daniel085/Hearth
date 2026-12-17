@@ -25,6 +25,10 @@ public struct SparkFile: Codable, Equatable, Sendable {
     /// Random per file, so the same number hashes differently in every file.
     public var salt: String
     public var people: [SparkPerson]
+    /// Present only when the user turned on "Keep Hearth up to date" in Spark: the
+    /// key that encrypts the sync files, handed to the iPhone this once, by AirDrop.
+    /// Optional and additive, so older Hearth versions simply ignore it.
+    public var syncKey: String?
 
     public init(createdMonth: String, salt: String, people: [SparkPerson]) {
         self.createdMonth = createdMonth
