@@ -64,14 +64,18 @@ An observed or user-logged contact event. Append-only.
 | `date` | Date | |
 | `kind` | Int16 | call, message, email, inPerson, calendarEvent, manual |
 | `direction` | Int16 | outbound, inbound, mutual |
-| `source` | Int16 | Provenance: userLogged, calendar, photoInference, launchpadAction |
+| `source` | Int16 | Provenance: userLogged (1.0), calendar (0.9), macSync (0.8), launchpadAction (0.6), sparkImport (0.4); photoInference (0.5) only in old data |
 | `confidence` | Double | 0–1; 1.0 for user-logged, lower for inferred |
 
 **Note on a hard iOS limit:** there is *no* API for reading call history or iMessage
 content. This is the single biggest constraint on the product and it is easy to
 forget when designing. Interactions come from: (a) calendar events with the person as
-an attendee, (b) inference from photos taken together, (c) the user tapping an action
-in Hearth (we know we launched a call — not that it connected), and (d) manual entry.
+an attendee, (b) the user tapping an action in Hearth (we know we launched a call — not
+that it connected), (c) manual entry, and (d) Hearth Spark on the user's Mac, which can
+see Messages, calls and Mail: once as a month in an imported Spark file (`sparkImport`),
+and, if the user turns on "Keep Hearth up to date", as the day of last contact from the
+opt-in background sync (`macSync`, see [hearth-spark-privacy.md](./hearth-spark-privacy.md)).
+Photo inference was removed in v3.
 The model must be honest that its picture of contact is partial, which is why
 `confidence` exists and why the UI should say "since I last noticed" rather than
 "since you last spoke."

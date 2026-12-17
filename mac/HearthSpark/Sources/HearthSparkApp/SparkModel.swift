@@ -271,7 +271,9 @@ final class SparkModel: NSObject, ObservableObject {
         tierOverrides = [:]
         sendOutcome = nil
         airDropCancelled = false
-        keptMessage = kept
+        keptMessage = MacSync.isEnabled
+            ? kept + "\n\nBecause \"Keep Hearth up to date\" is on, it also keeps the sync key in this Mac's Keychain and one encrypted file in iCloud Drive. Turn that off on the first screen to delete both."
+            : kept
         stage = .done
     }
 

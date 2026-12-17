@@ -20,6 +20,7 @@ In an age of constant notifications and social media pressure, Hearth takes a di
 ### Initial Setup
 - **Contacts and LinkedIn**: Add people from Contacts, by name, or from your LinkedIn data export, with suggestions from endorsements, recommendations and shared employers
 - **Hearth Spark (Mac)**: Suggests who you're closest to from who you message, call and email, worked out entirely on your Mac and AirDropped to your iPhone
+- **Updates from your Mac (optional)**: Hearth Spark can keep "Last noted" current in the background, sharing only the day of last contact, end-to-end encrypted through iCloud Drive
 - **Family**: Partners, children and anniversaries, kept on each person's Apple Contacts card
 
 ### The Launchpad

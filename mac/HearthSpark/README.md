@@ -33,8 +33,29 @@ to your whole terminal. It walks through:
    Hearth on your iPhone has it, so a failed or invisible AirDrop never loses the file.
    Confirm, and it deletes the copy and checks it's gone. Or send again, or save it
    instead. Quitting with an unconfirmed file asks first.
-6. **Done.** Shows what it kept on the Mac, which is nothing after a confirmed AirDrop.
+6. **Done.** Shows what it kept on the Mac, which is nothing after a confirmed AirDrop
+   (unless you turned on background updates, below).
    Run it again anytime to refresh your list.
+
+## Keep Hearth up to date (optional)
+
+Off by default. Switch it on in the app's first screen and Hearth Spark reruns itself in
+the background every 4 hours (a LaunchAgent inside the app, listed under Login Items),
+reporting only the day you were last in touch with each person in Hearth. The files go
+through a "Hearth Sync" folder in iCloud Drive, encrypted with a key that only your Mac
+and iPhone hold; Hearth Spark writes the file and macOS syncs it.
+
+1. Move *Hearth Spark.app* to Applications first: the background job runs the app from
+   where it was when you switched sync on.
+2. Turn on **Update Hearth in the background**. If macOS asks, allow it in Login Items.
+3. Send Hearth a Spark file once. While sync is on, the file carries the key; the
+   review shows that a key is included but hides it.
+4. On the iPhone: **People → Updates from Your Mac → Choose Folder…**, and pick
+   *Hearth Sync*.
+
+Switching it off removes the background job, the key and the report. To run one round
+by hand: `"/Applications/Hearth Spark.app/Contents/MacOS/HearthSparkApp" --sync`.
+Details: [docs/hearth-spark-privacy.md](../../docs/hearth-spark-privacy.md#keep-hearth-up-to-date-opt-in).
 
 The build refuses to package the app if it links any networking API
 (`scripts/check-no-network.sh`). Hearth Spark doesn't use the internet at all.
